@@ -5,7 +5,7 @@ resources:
       path: jfrog/jfrog-cli
       gitProvider: jfrog_cli_gh
       branches:
-        include: master
+        include: ^{{gitBranch}}$
   - name: cli_coreapps_env_details
     type: PropertyBag
     configuration:
