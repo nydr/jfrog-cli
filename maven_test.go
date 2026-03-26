@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	commonCliUtils "github.com/jfrog/jfrog-cli-core/v2/common/cliutils"
 	outputFormat "github.com/jfrog/jfrog-cli-core/v2/common/format"
@@ -516,6 +517,13 @@ func deleteDeployedArtifacts(t *testing.T) {
 	deleteSpec := spec.NewBuilder().Pattern(tests.MvnRepo1).BuildSpec()
 	_, _, err := tests.DeleteFiles(deleteSpec, serverDetails)
 	assert.NoError(t, err)
+
+	searchSpec, err := tests.CreateSpec(tests.SearchAllMaven)
+	assert.NoError(t, err)
+	assert.Eventually(t, func() bool {
+		results, searchErr := inttestutils.SearchInArtifactory(searchSpec, serverDetails, t)
+		return searchErr == nil && len(results) == 0
+	}, 30*time.Second, 5*time.Second, "artifacts were not deleted from %s", tests.MvnRepo1)
 }
 
 func runMaven(t *testing.T, createProjectFunction func(*testing.T) string, configFileName string, args ...string) error {
