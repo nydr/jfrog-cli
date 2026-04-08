@@ -209,7 +209,7 @@ pipelines:
               OAUTH_RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" --location "${ART_URL}/access/api/v1/oauth/token" \
                 --header 'Content-Type: application/x-www-form-urlencoded' \
                 --header "Authorization: Bearer ${SUPPORT_TOKEN}" \
-                --data-urlencode 'username=${JFROG_ADMIN_USERNAME}' \
+                --data-urlencode "username=${JFROG_ADMIN_USERNAME}" \
                 --data-urlencode 'scope=applied-permissions/admin' \
                 --data-urlencode 'expires_in=36000' \
                 --data-urlencode 'grant_type=client_credentials' \
