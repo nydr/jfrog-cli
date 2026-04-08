@@ -259,7 +259,7 @@ pipelines:
               description: "GitHub repository to trigger tests on (owner/repo)"
               allowCustom: true
             GIT_REF:
-              default: "master"
+              default: "jfrogpipelines"
               description: "Branch/ref to run the GitHub Actions workflows against"
               allowCustom: true
         execution:
