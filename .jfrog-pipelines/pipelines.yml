@@ -118,6 +118,10 @@ pipelines:
               default: "${res_cli_coreapps_env_details_env_url}"
               description: "Artifactory URL to use for tests (required)"
               allowCustom: true
+            JOIN_KEY:
+              default: "${MASTER_KEY}"
+              description: "Join key to use for support token generation"
+              allowCustom: true
           inputSteps:
             - name: deploy_environment
               status:
@@ -161,10 +165,46 @@ pipelines:
               done
               echo "Artifactory is ready after ${ELAPSED}s"
 
-              echo "Generating admin access token for ${ART_URL} using admin credentials..."
+              # Install JFrog CLI and Access plugin for support token generation
+              echo "Installing JFrog CLI, Version: 2.54.0"
+              curl -fL https://getcli.jfrog.io/v2 | sh -s 2.54.0
+              export PATH=$PATH:$HOME/.jfrog
 
+              echo "Installing JFrog CLI Access Plugin, Version: 7.66.0"
+              jfrog plugin install access@v7.66.0
+
+              # Generate support token using join key (only valid auth method on SaaS)
+              JOIN_KEY="${JOIN_KEY:-${MASTER_KEY}}"
+              echo "Generating support token for ${ART_URL}..."
+
+              MAX_TOKEN_RETRIES=5
+              TOKEN_RETRY=0
+              SUPPORT_OUTPUT=""
+              until SUPPORT_OUTPUT=$(jfrog access support-token --url="${ART_URL}/access" --join-key="${JOIN_KEY}" 2>&1); do
+                TOKEN_RETRY=$((TOKEN_RETRY + 1))
+                if [[ ${TOKEN_RETRY} -ge ${MAX_TOKEN_RETRIES} ]]; then
+                  echo "ERROR: Failed to generate support token after ${MAX_TOKEN_RETRIES} attempts"
+                  echo "Output: ${SUPPORT_OUTPUT}"
+                  exit 1
+                fi
+                echo "Support token attempt ${TOKEN_RETRY} failed, retrying in 15s..."
+                sleep 15
+              done
+
+              SUPPORT_TOKEN=$(echo "${SUPPORT_OUTPUT}" | grep -o 'JF_ACCESS_ADMIN_TOKEN=.*' | cut -d'=' -f2-)
+              if [[ -z "${SUPPORT_TOKEN}" ]]; then
+                echo "ERROR: Support token is empty"
+                echo "Command output: ${SUPPORT_OUTPUT}"
+                exit 1
+              fi
+              echo "Support token generated: ${SUPPORT_TOKEN:0:20}..."
+
+              # Use support token as Bearer to create a proper admin access token
+              # (Basic auth is disabled on SaaS; OAuth client_credentials produces
+              #  a jfsupport-issued token that Artifactory data-plane APIs reject)
+              echo "Creating admin access token via /access/api/v1/tokens..."
               TOKEN_RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" \
-                -u "${JFROG_ADMIN_USERNAME}:${JFROG_ADMIN_PASSWORD}" \
+                -H "Authorization: Bearer ${SUPPORT_TOKEN}" \
                 -X POST "${ART_URL}/access/api/v1/tokens" \
                 --data "scope=applied-permissions/admin" \
                 --data "expires_in=36000")
