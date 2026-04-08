@@ -1,6 +1,15 @@
 name: Docker Tests
 on:
   workflow_dispatch:
+    inputs:
+      jfrog_url:
+        description: 'Artifactory URL (leave empty to spin up a local instance)'
+        required: false
+        default: ''
+      jfrog_admin_token:
+        description: 'Admin token (required when jfrog_url is provided)'
+        required: false
+        default: ''
   push:
     branches:
       - "master"
@@ -32,27 +41,28 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
 
-      - name: Configure Docker with legacy snapshotter
-        if: matrix.disable-containerd-snapshotter == true
+      - name: Configure Docker daemon
         run: |
-          sudo bash -c 'cat <<EOF > /etc/docker/daemon.json
+          # Always include localhost:8082 for local runs; also add the external host when provided
+          REGISTRIES='"localhost:8082"'
+          if [[ -n "${{ inputs.jfrog_url }}" ]]; then
+            EXT_HOST=$(echo "${{ inputs.jfrog_url }}" | sed 's|https\?://||' | sed 's|/.*||')
+            REGISTRIES="${REGISTRIES}, \"${EXT_HOST}\""
+          fi
+          if [[ "${{ matrix.disable-containerd-snapshotter }}" == "true" ]]; then
+            sudo bash -c "cat > /etc/docker/daemon.json <<EOF
           {
-            "insecure-registries": ["localhost:8082"],
-            "features": {
-              "containerd-snapshotter": false
-            }
+            \"insecure-registries\": [${REGISTRIES}],
+            \"features\": { \"containerd-snapshotter\": false }
           }
-          EOF'
-          sudo systemctl restart docker
-
-      - name: Configure Docker with containerd snapshotter
-        if: matrix.disable-containerd-snapshotter == false
-        run: |
-          sudo bash -c 'cat <<EOF > /etc/docker/daemon.json
+          EOF"
+          else
+            sudo bash -c "cat > /etc/docker/daemon.json <<EOF
           {
-            "insecure-registries": ["localhost:8082"]
+            \"insecure-registries\": [${REGISTRIES}]
           }
-          EOF'
+          EOF"
+          fi
           sudo systemctl restart docker
 
       - name: Setup FastCI
@@ -66,6 +76,7 @@ jobs:
         uses: jfrog/.github/actions/install-go-with-cache@main
 
       - name: Containerize Artifactory
+        if: inputs.jfrog_url == ''
         run: |
           cd ./testdata/docker/artifactory/
           ./start.sh
@@ -74,8 +85,15 @@ jobs:
           GOPROXY: direct
 
       - name: Wait for Artifactory (Native)
+        if: inputs.jfrog_url == ''
         run: |
           timeout 600s bash -c 'while [[ "$(curl -s -o /dev/null -w ''%{http_code}'' localhost:8082)" != "200" ]]; do sleep 5; done'
 
       - name: Run Docker tests
-        run: go test -v -timeout 0 --test.docker
+        run: |
+          JFROG_URL="${{ inputs.jfrog_url || 'http://localhost:8082' }}"
+          JFROG_TOKEN="${{ inputs.jfrog_admin_token || env.JFROG_TESTS_LOCAL_ACCESS_TOKEN }}"
+          CONTAINER_REGISTRY=$(echo "${JFROG_URL}" | sed 's|https\?://||' | sed 's|/.*||')
+          go test -v -timeout 0 --test.docker \
+            --jfrog.url="${JFROG_URL}" --jfrog.adminToken="${JFROG_TOKEN}" \
+            --test.containerRegistry="${CONTAINER_REGISTRY}"

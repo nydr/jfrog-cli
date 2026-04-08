@@ -1,6 +1,15 @@
 name: Gradle Tests
 on:
   workflow_dispatch:
+    inputs:
+      jfrog_url:
+        description: 'Artifactory URL (leave empty to spin up a local instance)'
+        required: false
+        default: ''
+      jfrog_admin_token:
+        description: 'Admin token (required when jfrog_url is provided)'
+        required: false
+        default: ''
   push:
     branches:
       - "master"
@@ -84,7 +93,7 @@ jobs:
           echo "RT_CONNECTION_TIMEOUT_SECONDS=2400" >> $GITHUB_ENV
 
       - name: Install local Artifactory
-        if: matrix.os.name != 'macos'
+        if: matrix.os.name != 'macos' && inputs.jfrog_url == ''
         uses: jfrog/.github/actions/install-local-artifactory@main
         with:
           RTLIC: ${{ secrets.RTLIC }}
@@ -92,4 +101,8 @@ jobs:
 
       - name: Run Gradle tests
         if: matrix.os.name != 'macos'
-        run: go test -v github.com/jfrog/jfrog-cli --timeout 0 --test.gradle
+        run: |
+          JFROG_URL="${{ inputs.jfrog_url || 'http://127.0.0.1:8082' }}"
+          JFROG_TOKEN="${{ inputs.jfrog_admin_token || env.JFROG_TESTS_LOCAL_ACCESS_TOKEN }}"
+          go test -v github.com/jfrog/jfrog-cli --timeout 0 --test.gradle \
+            --jfrog.url="${JFROG_URL}" --jfrog.adminToken="${JFROG_TOKEN}"

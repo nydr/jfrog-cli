@@ -1,6 +1,15 @@
 name: Go Tests
 on:
   workflow_dispatch:
+    inputs:
+      jfrog_url:
+        description: 'Artifactory URL (leave empty to use the default PLATFORM_URL secret)'
+        required: false
+        default: ''
+      jfrog_admin_token:
+        description: 'Admin token (required when jfrog_url is provided)'
+        required: false
+        default: ''
   push:
     branches:
       - "master"
@@ -40,4 +49,9 @@ jobs:
         uses: jfrog/.github/actions/install-go-with-cache@main
 
       - name: Run Go tests
-        run: go test -v -timeout 0 --test.go --jfrog.url=${{ secrets.PLATFORM_URL }} --jfrog.adminToken=${{ secrets.PLATFORM_ADMIN_TOKEN }} --ci.runId=${{ runner.os }}-go
+        run: |
+          JFROG_URL="${{ inputs.jfrog_url || secrets.PLATFORM_URL }}"
+          JFROG_TOKEN="${{ inputs.jfrog_admin_token || secrets.PLATFORM_ADMIN_TOKEN }}"
+          go test -v -timeout 0 --test.go \
+            --jfrog.url="${JFROG_URL}" --jfrog.adminToken="${JFROG_TOKEN}" \
+            --ci.runId=${{ runner.os }}-go
