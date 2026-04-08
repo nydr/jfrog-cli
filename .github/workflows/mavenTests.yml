@@ -92,6 +92,7 @@ jobs:
 
       - name: Run Maven tests
         if: matrix.os.name != 'macos'
+        shell: bash
         run: |
           JFROG_URL="${{ inputs.jfrog_url || 'http://127.0.0.1:8082' }}"
           JFROG_TOKEN="${{ inputs.jfrog_admin_token || env.JFROG_TESTS_LOCAL_ACCESS_TOKEN }}"

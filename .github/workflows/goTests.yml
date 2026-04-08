@@ -49,6 +49,7 @@ jobs:
         uses: jfrog/.github/actions/install-go-with-cache@main
 
       - name: Run Go tests
+        shell: bash
         run: |
           JFROG_URL="${{ inputs.jfrog_url || secrets.PLATFORM_URL }}"
           JFROG_TOKEN="${{ inputs.jfrog_admin_token || secrets.PLATFORM_ADMIN_TOKEN }}"

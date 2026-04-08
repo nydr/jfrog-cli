@@ -91,6 +91,7 @@ jobs:
 
       - name: Run npm tests
         if: matrix.os.name != 'macos'
+        shell: bash
         env:
           YARN_IGNORE_NODE: 1
         run: |

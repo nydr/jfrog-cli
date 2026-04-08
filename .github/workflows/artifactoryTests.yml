@@ -88,6 +88,7 @@ jobs:
 
       - name: Run Artifactory tests
         if: ${{ matrix.suite == 'artifactory' && matrix.os.name != 'macos' }}
+        shell: bash
         run: |
           JFROG_URL="${{ inputs.jfrog_url || 'http://127.0.0.1:8082' }}"
           JFROG_TOKEN="${{ inputs.jfrog_admin_token || env.JFROG_TESTS_LOCAL_ACCESS_TOKEN }}"
@@ -96,6 +97,7 @@ jobs:
 
       - name: Run Artifactory projects tests
         if: ${{ matrix.suite == 'artifactoryProject' && matrix.os.name != 'macos' }}
+        shell: bash
         run: |
           JFROG_URL="${{ inputs.jfrog_url || 'http://127.0.0.1:8082' }}"
           JFROG_TOKEN="${{ inputs.jfrog_admin_token || env.JFROG_TESTS_LOCAL_ACCESS_TOKEN }}"
