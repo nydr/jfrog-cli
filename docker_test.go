@@ -82,7 +82,7 @@ func initNativeDockerWithArtTest(t *testing.T) func() {
 	if !version.NewVersion(rtVersion).AtLeast(coreContainer.MinRtVersionForRepoFetching) {
 		t.Skip("Skipping native docker test. Artifactory version " + coreContainer.MinRtVersionForRepoFetching + " or higher is required (actual is'" + rtVersion + "').")
 	}
-	// Create server config to use with the command.
+	// Create server config to use with the command. Testing
 	createJfrogHomeConfig(t, true)
 	return func() {
 		clientTestUtils.SetEnvAndAssert(t, coreutils.HomeDir, oldHomeDir)
