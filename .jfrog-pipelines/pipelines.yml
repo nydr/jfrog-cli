@@ -206,6 +206,7 @@ pipelines:
               TOKEN_RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" \
                 -H "Authorization: Bearer ${SUPPORT_TOKEN}" \
                 -X POST "${ART_URL}/access/api/v1/tokens" \
+                --data "username=${JFROG_ADMIN_USERNAME}" \
                 --data "scope=applied-permissions/admin" \
                 --data "expires_in=36000")
 
