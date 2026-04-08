@@ -161,19 +161,20 @@ pipelines:
               done
               echo "Artifactory is ready after ${ELAPSED}s"
 
-              # Generate an admin token using the Artifactory security token API.
-              # The /artifactory/api/security/token endpoint (the older Artifactory API,
-              # not the Access API) accepts Basic auth on SaaS and produces tokens with
-              # iss:jfac@<instance>, which nginx accepts. All other methods we tried
-              # (support-token flow, /access/api/v1/tokens with Bearer) produce tokens
-              # with iss:jfsupport@... which nginx rejects with 403.
-              echo "Generating admin token via /artifactory/api/security/token..."
+              # Use the OAuth 2.0 Resource Owner Password Credentials Grant.
+              # Unlike Basic auth (rejected by Access API) or support-token approaches
+              # (produce iss:jfsupport@... tokens that nginx rejects with 403), the
+              # password grant authenticates the user directly via credentials in the
+              # request body with no Authorization header, and produces a properly
+              # instance-issued token (iss:jfac@<instance>) that nginx accepts.
+              echo "Generating admin token via OAuth2 password grant..."
               TOKEN_RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" \
-                -u "${JFROG_ADMIN_USERNAME}:${JFROG_ADMIN_PASSWORD}" \
-                -X POST "${ART_URL}/artifactory/api/security/token" \
-                --data "username=${JFROG_ADMIN_USERNAME}" \
-                --data "scope=member-of-groups:*" \
-                --data "expires_in=36000")
+                -X POST "${ART_URL}/access/api/v1/tokens" \
+                --data-urlencode "grant_type=password" \
+                --data-urlencode "username=${JFROG_ADMIN_USERNAME}" \
+                --data-urlencode "password=${JFROG_ADMIN_PASSWORD}" \
+                --data-urlencode "scope=applied-permissions/admin" \
+                --data-urlencode "expires_in=36000")
 
               OAUTH_HTTP_CODE=$(echo "${TOKEN_RESPONSE}" | grep "HTTP_CODE:" | cut -d':' -f2)
               OAUTH_BODY=$(echo "${TOKEN_RESPONSE}" | grep -v "HTTP_CODE:")
