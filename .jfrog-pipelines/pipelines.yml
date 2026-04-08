@@ -1,11 +1,4 @@
 resources:
-  - name: jfrog_cli
-    type: GitRepo
-    configuration:
-      path: jfrog/jfrog-cli
-      gitProvider: jfrog_cli_gh
-      branches:
-        include: jfrogpipelines
   - name: cli_coreapps_env_details
     type: PropertyBag
     configuration:
