@@ -37,6 +37,10 @@ pipelines:
             default: "${int_jfrog_cli_tests_password}"
             description: "JFrog admin password (required for tests)"
             allowCustom: true
+          GITHUB_PAT:
+            default: ""
+            description: "GitHub Personal Access Token with actions:write scope (required to trigger CLI test workflows)"
+            allowCustom: true
 
     steps:
       - name: setup_cli_test
@@ -263,10 +267,10 @@ pipelines:
             - |
               JFROG_URL="${res_jfrog_oauth_token_url}"
               JFROG_TOKEN="${res_jfrog_oauth_token_token}"
-              GITHUB_PAT="${int_jfrog_cli_tests_github_pat}"
 
               if [[ -z "${GITHUB_PAT}" ]]; then
-                echo "ERROR: GitHub PAT not found in integration (int_jfrog_cli_tests_github_pat)"
+                echo "ERROR: GITHUB_PAT pipeline variable is not set."
+                echo "Set it via: Pipeline run options → GITHUB_PAT (needs actions:write scope)"
                 exit 1
               fi
               if [[ -z "${JFROG_URL}" || -z "${JFROG_TOKEN}" ]]; then
