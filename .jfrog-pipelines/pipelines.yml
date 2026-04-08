@@ -163,15 +163,40 @@ pipelines:
               
               # Generate tokens
               JOIN_KEY="${JOIN_KEY:-${MASTER_KEY}}"
+
+              # Wait for Artifactory to be ready before generating tokens
+              echo "Waiting for Artifactory at ${ART_URL} to be ready..."
+              MAX_WAIT=300
+              WAIT_INTERVAL=10
+              ELAPSED=0
+              until curl -sf --max-time 5 "${ART_URL}/artifactory/api/system/ping" > /dev/null 2>&1; do
+                if [[ ${ELAPSED} -ge ${MAX_WAIT} ]]; then
+                  echo "ERROR: Artifactory did not become ready within ${MAX_WAIT}s"
+                  exit 1
+                fi
+                echo "Artifactory not ready yet, retrying in ${WAIT_INTERVAL}s... (${ELAPSED}s elapsed)"
+                sleep ${WAIT_INTERVAL}
+                ELAPSED=$((ELAPSED + WAIT_INTERVAL))
+              done
+              echo "Artifactory is ready after ${ELAPSED}s"
+
               echo "Generating support token for ${ART_URL}"
 
-              # Run support-token command and capture output + exit code
-              SUPPORT_OUTPUT=$(jfrog access support-token --url="${ART_URL}/access" --join-key="${JOIN_KEY}" 2>&1) || {
-                echo "ERROR: Failed to generate support token"
+              # Run support-token command with retries
+              MAX_TOKEN_RETRIES=5
+              TOKEN_RETRY=0
+              SUPPORT_OUTPUT=""
+              until SUPPORT_OUTPUT=$(jfrog access support-token --url="${ART_URL}/access" --join-key="${JOIN_KEY}" 2>&1); do
+                TOKEN_RETRY=$((TOKEN_RETRY + 1))
+                if [[ ${TOKEN_RETRY} -ge ${MAX_TOKEN_RETRIES} ]]; then
+                  echo "ERROR: Failed to generate support token after ${MAX_TOKEN_RETRIES} attempts"
+                  echo "Output: ${SUPPORT_OUTPUT}"
+                  exit 1
+                fi
+                echo "Support token attempt ${TOKEN_RETRY} failed, retrying in 15s..."
                 echo "Output: ${SUPPORT_OUTPUT}"
-                echo "Support_token=${SUPPORT_OUTPUT}"
-                exit 1
-              }
+                sleep 15
+              done
                             
               # Fixed parsing - extract everything after JF_ACCESS_ADMIN_TOKEN=
               SUPPORT_TOKEN=$(echo "${SUPPORT_OUTPUT}" | grep -o 'JF_ACCESS_ADMIN_TOKEN=.*' | cut -d'=' -f2-)
