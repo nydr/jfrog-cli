@@ -23,6 +23,9 @@ type TestContainer struct {
 
 // Run a command in a running container
 func (tc *TestContainer) Exec(ctx context.Context, cmd ...string) error {
+	if tc == nil || tc.container == nil {
+		return fmt.Errorf("container is nil, cannot execute command")
+	}
 	exitCode, reader, err := tc.container.Exec(ctx, cmd)
 	if err != nil {
 		return err
@@ -37,7 +40,11 @@ func (tc *TestContainer) Exec(ctx context.Context, cmd ...string) error {
 	}
 	return nil
 }
+
 func (tc *TestContainer) Terminate(ctx context.Context) error {
+	if tc == nil || tc.container == nil {
+		return nil
+	}
 	return tc.container.Terminate(ctx)
 }
 

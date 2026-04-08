@@ -314,7 +314,7 @@ func buildBuilderImage(t *testing.T, workspace, dockerfile, containerName string
 		WaitFor(wait.ForLog("API listen on /var/run/docker.sock").WithStartupTimeout(5*time.Minute)).
 		Remove().
 		Build(ctx, true)
-	assert.NoError(t, err, "Couldn't create builder image.")
+	require.NoError(t, err, "Couldn't create builder image.")
 	return testContainer
 }
 
@@ -343,7 +343,11 @@ func TestPushFatManifestImage(t *testing.T) {
 
 	// Build the builder image locally.
 	testContainer := buildBuilderImage(t, workspace, "Dockerfile.Buildx.Fatmanifest", "buildx_container")
-	defer func() { assert.NoError(t, testContainer.Terminate(context.Background())) }()
+	defer func() {
+		if testContainer != nil {
+			assert.NoError(t, testContainer.Terminate(context.Background()))
+		}
+	}()
 
 	// Enable the builder util in the container.
 	err = testContainer.Exec(context.Background(), "sh", "script.sh")
