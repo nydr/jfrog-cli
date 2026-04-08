@@ -199,40 +199,16 @@ pipelines:
               fi
               echo "Support token generated: ${SUPPORT_TOKEN:0:20}..."
 
-              # Use support token as Bearer to create a proper admin access token
-              # (Basic auth is disabled on SaaS; OAuth client_credentials produces
-              #  a jfsupport-issued token that Artifactory data-plane APIs reject)
-              echo "Creating admin access token via /access/api/v1/tokens..."
-              TOKEN_RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" \
-                -H "Authorization: Bearer ${SUPPORT_TOKEN}" \
-                -X POST "${ART_URL}/access/api/v1/tokens" \
-                --data "username=${JFROG_ADMIN_USERNAME}" \
-                --data "scope=applied-permissions/admin" \
-                --data "expires_in=36000")
+              # Decode and log the support token issuer so we can verify it
+              SUPPORT_PAYLOAD=$(echo "${SUPPORT_TOKEN}" | cut -d'.' -f2 | base64 -d 2>/dev/null || echo "${SUPPORT_TOKEN}" | cut -d'.' -f2 | base64 --decode 2>/dev/null)
+              echo "Support token claims: ${SUPPORT_PAYLOAD}"
 
-              OAUTH_HTTP_CODE=$(echo "${TOKEN_RESPONSE}" | grep "HTTP_CODE:" | cut -d':' -f2)
-              OAUTH_BODY=$(echo "${TOKEN_RESPONSE}" | grep -v "HTTP_CODE:")
-
-              if [[ "${OAUTH_HTTP_CODE}" != "200" ]]; then
-                echo "ERROR: Admin token creation failed with HTTP ${OAUTH_HTTP_CODE}"
-                echo "Response: ${OAUTH_BODY}"
-                exit 1
-              fi
-
-              OAUTH_TOKEN=$(echo "${OAUTH_BODY}" | jq -r .access_token)
-
-              if [[ -z "${OAUTH_TOKEN}" || "${OAUTH_TOKEN}" == "null" ]]; then
-                echo "ERROR: Failed to parse access token from response"
-                echo "Response: ${OAUTH_BODY}"
-                exit 1
-              fi
-
-              echo "Admin access token generated successfully: ${OAUTH_TOKEN:0:20}..."
-              
-              # Write OAUTH_TOKEN and ART_URL to jfrog_oauth_token resource
-              write_output jfrog_oauth_token "token=${OAUTH_TOKEN}"
+              # Use the support token directly - it is issued by the instance's own
+              # Access service (iss: jfac@<instance>) so Artifactory accepts it.
+              # Any token we CREATE from it inherits iss:jfsupport@... which nginx rejects.
+              write_output jfrog_oauth_token "token=${SUPPORT_TOKEN}"
               write_output jfrog_oauth_token "url=${ART_URL}"
-              echo "OAUTH_TOKEN and URL written to jfrog_oauth_token"
+              echo "Support token written to jfrog_oauth_token"
 
       - name: trigger_github_cli_tests
         type: Bash
